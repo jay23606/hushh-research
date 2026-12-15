@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -193,3 +194,62 @@ async def test_prepare_advisor_review_brief_is_grounded_and_projects_inline_card
     assert dm["surfaceKind"] == "advisor_review_brief"
     assert dm["sharedSilently"] is False
     assert len(dm["suggestedFollowUps"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_pod_advisor_projection_preserves_locality_and_canonical_profile_routes(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Locality and riaProfileId survive project_advisors_state and never emit 404 routes."""
+    from hushh_mcp.services.pod_data_door import project_advisors_state
+
+    projected = project_advisors_state(
+        {
+            "setupStatus": {"ready": True},
+            "advisors": [
+                {
+                    "personRef": "person_ria_01",
+                    "riaProfileId": "ria_uuid_42",
+                    "name": "Elena Vance, CFA",
+                    "firm": "Vance Fiduciary",
+                    "crd": "7413463",
+                    "locality": "San Francisco, CA",
+                    "specialties": ["Equity Concentration"],
+                    "feeStructure": "Flat annual fee",
+                    "ready": True,
+                    "connected": False,
+                }
+            ],
+            "activeRequests": [],
+        }
+    )
+    adv_row = projected["advisors"][0]
+    assert adv_row["locality"] == "San Francisco, CA"
+    assert adv_row["riaProfileId"] == "ria_uuid_42"
+
+    async def fake_load_advisors(_owner: str) -> dict[str, Any]:
+        return projected
+
+    monkeypatch.setattr(advisor_tools, "_load_advisors_state", fake_load_advisors)
+    ctx = _ctx()
+
+    search_out = await advisor_tools.search_verified_advisors(
+        query="concentration",
+        tool_context=ctx,
+        locality="San Francisco",
+    )
+    assert search_out["advisors"][0]["locality"] == "San Francisco, CA"
+    assert search_out["advisors"][0]["ria_profile_id"] == "ria_uuid_42"
+    assert search_out["advisors"][0]["profile_url"] == "/marketplace/ria?riaId=ria_uuid_42"
+
+    proposal = await advisor_tools.propose_advisor_enquiry_or_booking(
+        advisor_crd="7413463",
+        action_kind="enquiry",
+        message="Please review my concentrated tech holdings and tax plan.",
+        tool_context=ctx,
+    )
+    assert proposal["status"] == "confirmation_required"
+    assert proposal["advisor_ria_id"] == "ria_uuid_42"
+    assert proposal["profile_url"] == "/marketplace/ria?riaId=ria_uuid_42"
+    assert proposal["directive"]["payload"]["advisorRiaId"] == "ria_uuid_42"
+    assert "/one/finance/advisors" not in str(proposal["profile_url"])

@@ -471,10 +471,13 @@ async def search_verified_advisors(
     for _, factors, adv in scored[:bounded_max]:
         crd = adv.get("crd")
         person_ref = adv.get("personRef")
+        ria_profile_id = (
+            str(adv.get("riaProfileId") or adv.get("ria_profile_id") or "").strip() or None
+        )
         profile_url = adv.get("profileUrl") or (
-            f"/one/finance/advisors/{crd}"
-            if crd
-            else (f"/one/connect/person/{person_ref}" if person_ref else None)
+            f"/marketplace/ria?riaId={ria_profile_id}"
+            if ria_profile_id
+            else (f"/people/{person_ref}" if person_ref else "/marketplace")
         )
         focus_label = eff_focus or clean_specialty or "portfolio review"
         results.append(
@@ -482,6 +485,7 @@ async def search_verified_advisors(
                 "name": adv.get("name"),
                 "firm": adv.get("firm"),
                 "crd": crd,
+                "ria_profile_id": ria_profile_id,
                 "sec_number": adv.get("secNumber"),
                 "verified": bool(adv.get("verified", True)),
                 "specialties": list(adv.get("specialties") or []),
@@ -713,12 +717,27 @@ async def prepare_advisor_review_brief(
             "name": advisor_name,
             "firm": advisor_firm,
             "crd": resolved_crd,
+            "ria_profile_id": None
+            if is_general
+            else (matched_advisor or {}).get("riaProfileId")
+            or (matched_advisor or {}).get("ria_profile_id"),
             "sec_number": None if is_general else (matched_advisor or {}).get("secNumber"),
             "person_ref": None if is_general else (matched_advisor or {}).get("personRef"),
             "profile_url": None
             if is_general
             else (matched_advisor or {}).get("profileUrl")
-            or f"/one/finance/advisors/{resolved_crd}",
+            or (
+                f"/marketplace/ria?riaId={(matched_advisor or {}).get('riaProfileId') or (matched_advisor or {}).get('ria_profile_id')}"
+                if (
+                    (matched_advisor or {}).get("riaProfileId")
+                    or (matched_advisor or {}).get("ria_profile_id")
+                )
+                else (
+                    f"/people/{(matched_advisor or {}).get('personRef')}"
+                    if (matched_advisor or {}).get("personRef")
+                    else "/marketplace"
+                )
+            ),
             "regulator_verify_url": _regulator_url(resolved_crd),
             "fee_structure": fee_structure,
             "commission_disclosure": commission_disclosure,
@@ -794,6 +813,19 @@ async def propose_advisor_enquiry_or_booking(
     advisor_name = str((matched_advisor or {}).get("name") or f"Advisor CRD {clean_crd}")
     resolved_crd = str((matched_advisor or {}).get("crd") or clean_crd)
     person_ref = (matched_advisor or {}).get("personRef")
+    ria_profile_id = (
+        str(
+            (matched_advisor or {}).get("riaProfileId")
+            or (matched_advisor or {}).get("ria_profile_id")
+            or ""
+        ).strip()
+        or None
+    )
+    resolved_profile_url = (matched_advisor or {}).get("profileUrl") or (
+        f"/marketplace/ria?riaId={ria_profile_id}"
+        if ria_profile_id
+        else (f"/people/{person_ref}" if person_ref else "/marketplace")
+    )
     proposal_id = f"adv_rev_{secrets.token_hex(10)}"
     confirm_label = (
         "Send advisor enquiry" if action_kind == "enquiry" else "Request consultation booking"
@@ -809,6 +841,7 @@ async def propose_advisor_enquiry_or_booking(
             "advisorCrd": resolved_crd,
             "advisorName": advisor_name,
             "advisorPersonRef": person_ref,
+            "advisorRiaId": ria_profile_id,
             "message": clean_msg,
             "preferredSlot": clean_slot or None,
             "feeConfirmedBeforePayment": True,
@@ -825,8 +858,8 @@ async def propose_advisor_enquiry_or_booking(
         "advisor_crd": resolved_crd,
         "advisor_name": advisor_name,
         "advisor_person_ref": person_ref,
-        "profile_url": (matched_advisor or {}).get("profileUrl")
-        or f"/one/finance/advisors/{resolved_crd}",
+        "advisor_ria_id": ria_profile_id,
+        "profile_url": resolved_profile_url,
         "regulator_verify_url": _regulator_url(resolved_crd),
         "message_text": clean_msg,
         "preferred_slot": clean_slot or None,
