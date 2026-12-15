@@ -1523,6 +1523,10 @@ export function AgentChatWorkspace({
     writeAttachment(value);
   }, [cancelRetryForDraftEdit, writeAttachment]);
   const [textAttachmentEditorOpen, setTextAttachmentEditorOpen] = useState(false);
+  const [selectedFollowUp, setSelectedFollowUp] = useState<{
+    messageId: string;
+    suggestion: string;
+  } | null>(null);
   useEffect(() => { setTextAttachmentEditorOpen(false); }, [composerDraft.context, applicationOwnerId, isVaultUnlocked, isPuppySurface]);
   // A selected search result is session-only; chat receives its opaque reference
   // separately from the human prompt and rechecks it against live Drive.
@@ -13213,6 +13217,10 @@ export function AgentChatWorkspace({
                   locationChatProposal: proposal,
                 }));
               },
+              onFollowUpSuggestions: (followUps) => {
+                if (!isStillMirroring()) return;
+                updateMessage(mirrorMessageId, (message) => ({ ...message, followUps }));
+              },
               onThinkingSummary: (chunk) => {
                 if (!isStillMirroring() || !chunk) return;
                 ensureBubble();
@@ -15327,14 +15335,31 @@ export function AgentChatWorkspace({
                         liveNativeVisual.complete && message.id === latestTranscriptMessageId}
                       allowFinancePreviewStart={message.id === latestTranscriptMessageId}
                       onConfirmFinanceAnalysis={async (confirmation) => {
-                        if (!applicationOwnerId || !isVaultUnlocked || !vaultOwnerToken ||
-                            message.id !== latestFinanceMessageIdRef.current) return;
+                        if (!applicationOwnerId || !isVaultUnlocked || !vaultOwnerToken) return;
+                        const activeSurfaces =
+                          liveNativeVisual?.assistantMessageId === message.id
+                            ? liveNativeVisual.surfaces
+                            : message.nativeSurfaces;
+                        const hasInlineStockPreview = Boolean(
+                          activeSurfaces &&
+                            [...activeSurfaces.values()].some(
+                              (surface) => surface.dataModel?.surfaceKind === "stock_preview",
+                            ),
+                        );
+                        if (hasInlineStockPreview && message.id === latestVisibleMessage?.id) {
+                          dispatchSuggestedPrompt(confirmation);
+                          return;
+                        }
+                        if (message.id !== latestFinanceMessageIdRef.current) return;
                         const session = peekActiveAgentTurnSession(applicationOwnerId, snapshotVaultSessionEpoch());
                         const visual = session?.nativeVisual;
                         const nativePreview = session?.conversationId === conversationIdRef.current &&
                           visual?.complete && visual.assistantMessageId === message.id &&
-                          [...visual.surfaces.values()].some(surface =>
-                            surface.components.get("root")?.component === "FinanceStockPreview");
+                          [...visual.surfaces.values()].some(
+                            (surface) =>
+                              surface.components.get("root")?.component === "FinanceStockPreview" ||
+                              surface.dataModel?.surfaceKind === "stock_preview",
+                          );
                         if (!message.liveFinancePreview && !nativePreview) return;
                         await executeConfirmedFinanceAnalysis(confirmation, {
                           userId: applicationOwnerId, router, appRuntimeState: appRuntimeStateRef.current,
@@ -15769,8 +15794,14 @@ export function AgentChatWorkspace({
                     suggestions={visibleFollowUps(
                       message, responseControls === "follow-ups" ? latestVisibleMessage?.id : undefined, responseActionBusy,
                     )}
+                    selectedSuggestion={
+                      selectedFollowUp?.messageId === message.id ? selectedFollowUp.suggestion : null
+                    }
                     disabled={recoveryInspectionPending || isVoiceConnecting || voiceActive || isChatLoading || isStreaming}
-                    onSelect={submitSuggestedPrompt}
+                    onSelect={(suggestion) => {
+                      setSelectedFollowUp({ messageId: message.id, suggestion });
+                      submitSuggestedPrompt(suggestion);
+                    }}
                   />
                   {locationChatReviewEnabled && message.role === "assistant" && message.id === visibleMessages.at(-1)?.id &&
                     !message.receiptRedacted && !redactedAnswerIds.has(message.id) && !isChatLoading && !isStreaming &&

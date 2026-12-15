@@ -144,18 +144,19 @@ function ShareEntry({
               onClick={() => void openAdvisorDiscovery()}
             >
               <Search aria-hidden="true" className="size-4" />
-              {findingAdvisor ? "Opening advisors…" : "Find & recommend advisor"}
+              {findingAdvisor ? "Opening advisors…" : "Find & choose verified advisor"}
             </Button>
-          ) : null}
-          <Button
-            type="button"
-            size="standard"
-            variant={verifiedAdvisorsOnly ? "muted" : "blue"}
-            disabled={loading || findingAdvisor}
-            onClick={() => void openShare()}
-          >
-            {loading ? "Opening portfolio…" : verifiedAdvisorsOnly ? "Choose a verified advisor" : "Choose connections"}
-          </Button>
+          ) : (
+            <Button
+              type="button"
+              size="standard"
+              variant="blue"
+              disabled={loading || findingAdvisor}
+              onClick={() => void openShare()}
+            >
+              {loading ? "Opening portfolio…" : "Choose connections"}
+            </Button>
+          )}
           <FinanceSharingHistoryAction label="Manage sharing" hasPortfolio={false} />
         </div>
       ) : <p className="ui-text-row-description">Unlock your vault to {verifiedAdvisorsOnly ? "match with or share a portfolio with an advisor" : "share a portfolio"}.</p>}

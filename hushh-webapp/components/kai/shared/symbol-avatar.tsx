@@ -201,6 +201,8 @@ export function SymbolAvatar({
     }
   };
 
+  const showMonogram = isFallback || !isLoaded;
+
   return (
     <span
       data-symbol-avatar="true"
@@ -211,17 +213,15 @@ export function SymbolAvatar({
           ? !localMark && DARK_BACKING_LOGO_SYMBOLS.has(normalizedSymbol)
             ? "border-slate-700/60 bg-slate-900"
             : "border-white/25 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.35)]"
-          : isFallback
-            ? "font-bold uppercase tracking-wide text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.18)]"
-            : "border-border/50 bg-muted/75",
+          : "font-bold uppercase tracking-wide text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.18)]",
         sizeClasses.shell,
         sizeClasses.text,
         className,
       )}
-      style={isFallback ? getIconStyle(symbol || name || "holding", isCash) : undefined}
+      style={showMonogram ? getIconStyle(symbol || name || "holding", isCash) : undefined}
       aria-hidden="true"
     >
-      {isFallback ? <span>{markerGlyph}</span> : null}
+      {showMonogram ? <span>{markerGlyph}</span> : null}
       {source && state !== "fallback" ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -231,6 +231,7 @@ export function SymbolAvatar({
           alt=""
           className={cn(
             "object-contain transition-opacity duration-150",
+            !isLoaded && "pointer-events-none absolute inset-0 m-auto",
             sizeClasses.image,
             isLoaded ? "opacity-100" : "opacity-0",
           )}
