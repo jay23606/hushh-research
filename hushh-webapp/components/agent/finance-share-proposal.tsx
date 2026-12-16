@@ -136,16 +136,27 @@ function ShareEntry({
       {ready ? (
         <div className="flex flex-wrap items-center gap-2">
           {verifiedAdvisorsOnly ? (
-            <Button
-              type="button"
-              size="standard"
-              variant="blue"
-              disabled={findingAdvisor || loading}
-              onClick={() => void openAdvisorDiscovery()}
-            >
-              <Search aria-hidden="true" className="size-4" />
-              {findingAdvisor ? "Opening advisors…" : "Find & choose verified advisor"}
-            </Button>
+            <>
+              <Button
+                type="button"
+                size="standard"
+                variant="blue"
+                disabled={findingAdvisor || loading}
+                onClick={() => void openAdvisorDiscovery()}
+              >
+                <Search aria-hidden="true" className="size-4" />
+                {findingAdvisor ? "Opening advisors…" : "Find & recommend advisor"}
+              </Button>
+              <Button
+                type="button"
+                size="standard"
+                variant="muted"
+                disabled={findingAdvisor || loading}
+                onClick={() => void openAdvisorDiscovery()}
+              >
+                {findingAdvisor ? "Opening advisors…" : "Choose a verified advisor"}
+              </Button>
+            </>
           ) : (
             <Button
               type="button"

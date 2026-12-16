@@ -228,7 +228,10 @@ describe("Wave 3 Muse-grade Finance follow-ups, RIA review, and visual cards", (
     expect(screen.getByText("—")).toBeInTheDocument();
 
     const { container } = render(<SymbolAvatar symbol="RLAY" name="Relay Therapeutics" size="md" />);
-    expect(container.textContent).toContain("RL");
+    const avatar = container.querySelector("[data-symbol-avatar]")!;
+    expect(avatar.className).toContain("bg-muted/60");
+    fireEvent.error(avatar.querySelector("img")!);
+    expect(avatar).toHaveTextContent("RL");
   });
 
   it("opens verified advisor picker directly on finance.share_portfolio:verified_advisor intent", async () => {

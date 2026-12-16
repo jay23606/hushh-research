@@ -638,17 +638,16 @@ def heal_unanswered_function_calls(contents: list[Any]) -> int:
                 for resp in nxt_responses
                 if getattr(resp, "name", None)
             }
-            missing_calls = [
-                call
-                for call in calls
-                if not (
-                    (getattr(call, "id", None) and str(call.id) in answered_ids)
-                    or (
-                        not getattr(call, "id", None)
-                        and str(getattr(call, "name", "")) in answered_names
-                    )
-                )
-            ]
+            missing_calls: list[Any] = []
+            for call in calls:
+                if call is None:
+                    continue
+                cid = getattr(call, "id", None)
+                if cid and str(cid) in answered_ids:
+                    continue
+                if not cid and str(getattr(call, "name", "")) in answered_names:
+                    continue
+                missing_calls.append(call)
             if missing_calls:
                 healed.append(current)
                 synthetic_parts: list[Any] = []
@@ -665,8 +664,9 @@ def heal_unanswered_function_calls(contents: list[Any]) -> int:
                         },
                     )
                     call_id = getattr(call, "id", None)
-                    if call_id and getattr(resp_part, "function_response", None) is not None:
-                        resp_part.function_response.id = call_id
+                    resp_fr = resp_part.function_response
+                    if call_id and resp_fr is not None:
+                        resp_fr.id = str(call_id)
                     synthetic_parts.append(resp_part)
                 if nxt_responses:
                     # Merge missing responses into the existing function_response turn.
@@ -2880,10 +2880,10 @@ def build_one_text_agent(
             deduplicate_llm_request_tools,
             compact_horizon_before_model,
             timed_one_before_model,
+            heal_unanswered_function_calls_before_model,
             inject_dynamic_turn_context_before_model,
             club_queued_input,
             chat_memory_before_model,
-            heal_unanswered_function_calls_before_model,
         ],
         after_model_callback=[
             finance_after_model,

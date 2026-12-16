@@ -1067,7 +1067,8 @@ def deterministic_finance_follow_ups(
     """
     if tool_name in _FINANCE_PORTFOLIO_TOOLS and status in {"ok", "read_complete", "ready"}:
         section = str(payload.get("section") or "holdings").strip().lower()
-        analytics = payload.get("analytics") if isinstance(payload.get("analytics"), dict) else {}
+        raw_analytics = payload.get("analytics")
+        analytics: dict[str, Any] = raw_analytics if isinstance(raw_analytics, dict) else {}
         losing_count = int(analytics.get("losing_count") or 0)
         if section == "allocation":
             return [
@@ -1406,7 +1407,8 @@ def _finance_tool_a2ui_surfaces(
         )
         if tool_name == "prepare_advisor_review_brief" and isinstance(payload.get("brief"), dict):
             brief = payload["brief"]
-            adv = payload.get("advisor") if isinstance(payload.get("advisor"), dict) else {}
+            raw_adv = payload.get("advisor")
+            adv: dict[str, Any] = raw_adv if isinstance(raw_adv, dict) else {}
             surfaces.append(
                 build_advisor_review_brief_surface(
                     advisor_name=str(adv.get("name") or "Verified RIA (to be selected)"),
