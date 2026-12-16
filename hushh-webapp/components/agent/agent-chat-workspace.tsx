@@ -60,7 +60,7 @@ import {
 } from "@/lib/pkm/pkm-save-job";
 import { isCommittedPkmSave, type AgentPkmPreviewCard } from "@/lib/agent/agent-pkm-memory";
 import { chatNavigation, chatRenameReceipt, openReviewedChat, titleRevision } from "@/lib/agent/chat-navigation";
-import { coreFileReplacement, describeDirectiveForOwner, nativeActionReview } from "@/lib/agent/action-directive-summary";
+import { coreFileReplacement, describeDirectiveForOwner, nativeActionReview, resolveAdvisorReviewCreateFields } from "@/lib/agent/action-directive-summary";
 import { useSettings } from "@/lib/services/settings-service";
 import { useMediaQuery } from "@/lib/morphy-ux/use-media-query";
 import { OnePresenceAvatar, resolveOnePresenceState } from "@/components/agent/one-presence-avatar";
@@ -8363,25 +8363,22 @@ export function AgentChatWorkspace({
       }
 
       if (toolEvent.actionId === "advisor_reviews.create") {
-        const advisorCrd = String(
-          toolEvent.slots?.advisorCrd ?? toolEvent.slots?.advisor_crd ?? "",
-        ).trim();
-        const advisorName = String(
-          toolEvent.slots?.advisorName ?? toolEvent.slots?.advisor_name ?? "the verified advisor",
-        ).trim();
-        const advisorPersonRef = String(
-          toolEvent.slots?.advisorPersonRef ?? toolEvent.slots?.advisor_person_ref ?? "",
-        ).trim();
-        const messageText = String(toolEvent.slots?.message ?? "").trim();
+        const {
+          advisorCrd,
+          advisorName,
+          advisorPersonRef,
+          advisorRiaId,
+          outboundMessage,
+        } = resolveAdvisorReviewCreateFields(toolEvent.slots ?? {});
         const idToken = await ApiService.getFirebaseIdToken();
-        if (advisorPersonRef && messageText && idToken) {
+        if (advisorPersonRef && outboundMessage && idToken) {
           try {
             const { DirectMessagesService } = await import(
               "@/lib/services/direct-messages-service"
             );
             await DirectMessagesService.sendMessage({
               idToken,
-              content: messageText,
+              content: outboundMessage,
               recipientPersonRef: advisorPersonRef,
             });
             toast.success(`Sent your advisor enquiry to ${advisorName}.`);
@@ -8396,13 +8393,6 @@ export function AgentChatWorkspace({
             // Fall through to opening the verified advisor review card in-app if not yet connected.
           }
         }
-        const advisorRiaId = String(
-          toolEvent.slots?.advisorRiaId ??
-            toolEvent.slots?.advisor_ria_id ??
-            toolEvent.slots?.riaProfileId ??
-            toolEvent.slots?.ria_profile_id ??
-            "",
-        ).trim();
         const targetHref = advisorRiaId
           ? buildMarketplaceRiaProfileRoute(advisorRiaId)
           : advisorPersonRef
@@ -12571,6 +12561,9 @@ export function AgentChatWorkspace({
   const latestSuggestionBlocked = useRef(suggestionBlocked);
   latestSuggestionBlocked.current = suggestionBlocked;
   const suggestionsDisabled = suggestionBlocked || pendingSuggestionScope === responseScope;
+  useEffect(() => {
+    setSelectedFollowUp(null);
+  }, [applicationOwnerId, conversationId, vaultSessionEpoch, isVaultUnlocked]);
   const renderChatOnboarding = (slot: Parameters<typeof ChatOnboardingTurns>[0]["slot"]) => (
     <ChatOnboardingTurns
       controller={{
