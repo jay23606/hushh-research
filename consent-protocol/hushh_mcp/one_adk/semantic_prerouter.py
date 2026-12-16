@@ -102,12 +102,14 @@ FINANCE_ROUTE_SPECS: tuple[FinanceRouteSpec, ...] = (
         thinking_level="LOW",
         layer3_slice=(
             "[PRE-WARMED L2 FINANCE SLICE: stock_verdict_debate]\n"
-            "Open with a direct Line-1 verdict (Buy, Hold, or Reduce) in plain English (never use "
-            "internal card-tier labels like ACE, KING, QUEEN, or JACK). Keep uploaded statement file "
-            "prices strictly separate from live market spot prices and state breakeven percent when "
-            "a held position is at a loss. Call get_cached_stock_verdict for instant screening and "
-            "valuation multiples, or run_stock_debate for a full 3-specialist Buy/Hold/Reduce debate "
-            "inline without tab redirects. End with suggest_follow_ups (2 concrete next steps)."
+            "Open with a direct plain-English view (never use internal card-tier labels "
+            "like ACE, KING, QUEEN, or JACK). Keep uploaded statement file prices strictly "
+            "separate from live market spot prices and state breakeven percent when a held "
+            "position is at a loss. Call get_cached_stock_verdict for instant screening, "
+            "moat thesis, avoid-list status, and valuation multiples. For full stock analysis "
+            "or debate in typed Chat, offer FinanceStockPreview for confirmation. A quote or "
+            "cached screen does not establish a committee result. In typed_chat when not "
+            "waiting for confirmation, end with suggest_follow_ups (2 concrete next steps)."
         ),
         prefetch_targets=("renaissance_verdict", "yahoo_quote_fast", "sec_cache_check"),
         exemplars=(
